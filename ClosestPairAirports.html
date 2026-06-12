@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Closest Pair of Airports</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+
+header {
+  background: linear-gradient(135deg, #1e3a5f 0%, #0f2440 100%);
+  padding: 16px 24px;
+  display: flex; align-items: center; gap: 12px;
+  border-bottom: 1px solid #1e40af;
+}
+header .logo { font-size: 28px; }
+header h1 { font-size: 20px; color: #93c5fd; font-weight: 700; }
+header p { font-size: 12px; color: #64748b; }
+
+.main { display: flex; gap: 0; height: calc(100vh - 60px); }
+
+.sidebar {
+  width: 280px; min-width: 280px;
+  background: #1e293b;
+  border-right: 1px solid #334155;
+  padding: 16px;
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 14px;
+}
+
+.sidebar h3 { font-size: 13px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+
+.input-group { display: flex; flex-direction: column; gap: 6px; }
+.input-group label { font-size: 12px; color: #94a3b8; }
+.input-group input {
+  background: #0f172a; border: 1px solid #334155; color: #e2e8f0;
+  padding: 7px 10px; border-radius: 6px; font-size: 13px; width: 100%;
+}
+.input-group input:focus { outline: none; border-color: #3b82f6; }
+
+.btn {
+  padding: 9px 14px; border-radius: 7px; border: none;
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  width: 100%; transition: all 0.2s;
+}
+.btn-add { background: #1d4ed8; color: white; }
+.btn-add:hover { background: #2563eb; }
+.btn-brute { background: #7c3aed; color: white; }
+.btn-brute:hover { background: #8b5cf6; }
+.btn-dc { background: #065f46; color: white; }
+.btn-dc:hover { background: #059669; }
+.btn-compare { background: #92400e; color: white; }
+.btn-compare:hover { background: #d97706; }
+.btn-reset { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
+.btn-reset:hover { background: #334155; }
+
+.airport-list { display: flex; flex-direction: column; gap: 5px; max-height: 200px; overflow-y: auto; }
+.airport-item {
+  display: flex; align-items: center; gap: 8px;
+  background: #0f172a; border: 1px solid #1e3a5f;
+  border-radius: 6px; padding: 6px 10px; font-size: 12px;
+}
+.airport-item .plane { font-size: 14px; }
+.airport-item .name { color: #93c5fd; font-weight: 600; flex: 1; }
+.airport-item .coords { color: #64748b; }
+.airport-item .remove { color: #ef4444; cursor: pointer; font-size: 14px; margin-left: auto; }
+
+.result-box {
+  background: #0f172a; border-radius: 8px; padding: 12px;
+  border-left: 3px solid #3b82f6; font-size: 13px;
+  min-height: 48px;
+}
+.result-box.brute { border-left-color: #8b5cf6; }
+.result-box.dc { border-left-color: #10b981; }
+.result-box .label { font-size: 11px; color: #64748b; margin-bottom: 4px; }
+.result-box .value { color: #e2e8f0; font-weight: 600; }
+.result-box .dist { color: #fbbf24; font-size: 12px; margin-top: 3px; }
+
+.stats-row { display: flex; gap: 8px; }
+.stat-card {
+  flex: 1; background: #0f172a; border-radius: 6px; padding: 10px 8px;
+  text-align: center; border: 1px solid #1e3a5f;
+}
+.stat-card .sv { font-size: 18px; font-weight: 700; color: #93c5fd; }
+.stat-card .sl { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+.canvas-area { flex: 1; position: relative; overflow: hidden; }
+canvas#grid {
+  background: #0d1117;
+  display: block;
+  cursor: crosshair;
+}
+
+.step-overlay {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  background: rgba(15,23,42,0.92); border: 1px solid #334155;
+  border-radius: 10px; padding: 10px 20px; font-size: 13px;
+  color: #93c5fd; text-align: center; pointer-events: none;
+  white-space: nowrap;
+}
+
+.modal-bg {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.75); z-index: 100;
+  align-items: center; justify-content: center;
+}
+.modal-bg.show { display: flex; }
+.modal {
+  background: #1e293b; border-radius: 14px; padding: 24px;
+  width: 640px; max-width: 95vw; border: 1px solid #334155;
+}
+.modal h2 { font-size: 16px; color: #93c5fd; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.modal-close {
+  margin-left: auto; background: none; border: none;
+  color: #64748b; cursor: pointer; font-size: 20px; line-height: 1;
+}
+.modal-close:hover { color: #e2e8f0; }
+.chart-wrap { position: relative; height: 280px; }
+.comparison-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 14px; }
+.comparison-table th { background: #0f172a; color: #94a3b8; padding: 8px 12px; text-align: left; font-weight: 600; }
+.comparison-table td { padding: 8px 12px; border-top: 1px solid #334155; color: #e2e8f0; }
+.comparison-table tr:hover td { background: #0f172a; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+.badge-win { background: #065f46; color: #6ee7b7; }
+.badge-lose { background: #7f1d1d; color: #fca5a5; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">✈️</div>
+  <div>
+    <h1>Closest Pair of Airports</h1>
+    <p>Brute Force vs Divide &amp; Conquer Visualization</p>
+  </div>
+</header>
+
+<div class="main">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div>
+      <h3>Add Airport</h3>
+      <div class="input-group" style="margin-top:8px">
+        <label>Airport Name</label>
+        <input id="inName" type="text" placeholder="e.g. Mumbai" />
+      </div>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <div class="input-group" style="flex:1">
+          <label>X (0–30)</label>
+          <input id="inX" type="number" min="0" max="30" placeholder="X" />
+        </div>
+        <div class="input-group" style="flex:1">
+          <label>Y (0–30)</label>
+          <input id="inY" type="number" min="0" max="30" placeholder="Y" />
+        </div>
+      </div>
+      <button class="btn btn-add" style="margin-top:8px" onclick="addAirport()">+ Add Airport</button>
+    </div>
+
+    <div>
+      <h3>Airports (<span id="count">6</span>)</h3>
+      <div class="airport-list" id="airportList"></div>
+    </div>
+
+    <div>
+      <h3>Algorithms</h3>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <button class="btn btn-brute" onclick="runBrute()">🔍 Run Brute Force</button>
+        <button class="btn btn-dc" onclick="runDivide()">⚡ Run Divide &amp; Conquer</button>
+        <button class="btn btn-compare" onclick="openCompare()">📊 Compare Both</button>
+        <button class="btn btn-reset" onclick="resetAll()">↺ Reset Canvas</button>
+      </div>
+    </div>
+
+    <div>
+      <h3>Brute Force Result</h3>
+      <div class="result-box brute" id="resBrute">
+        <div class="label">Closest Pair</div>
+        <div class="value" id="bfPair">—</div>
+        <div class="dist" id="bfDist"></div>
+      </div>
+    </div>
+    <div>
+      <h3>Divide &amp; Conquer Result</h3>
+      <div class="result-box dc" id="resDC">
+        <div class="label">Closest Pair</div>
+        <div class="value" id="dcPair">—</div>
+        <div class="dist" id="dcDist"></div>
+      </div>
+    </div>
+
+    <div>
+      <h3>Performance</h3>
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="sv" id="bfOps">0</div>
+          <div class="sl">BF Comparisons</div>
+        </div>
+        <div class="stat-card">
+          <div class="sv" id="dcOps">0</div>
+          <div class="sl">D&C Comparisons</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Canvas Area -->
+  <div class="canvas-area" id="canvasArea">
+    <canvas id="grid"></canvas>
+    <div class="step-overlay" id="stepOverlay" style="display:none"></div>
+  </div>
+</div>
+
+<!-- Compare Modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2>
+      📊 Algorithm Comparison
+      <button class="modal-close" onclick="closeCompare()">✕</button>
+    </h2>
+    <div class="chart-wrap">
+      <canvas id="compChart" role="img" aria-label="Bar chart comparing brute force and divide and conquer performance"></canvas>
+    </div>
+    <table class="comparison-table" id="compTable">
+      <thead>
+        <tr>
+          <th>Metric</th>
+          <th>Brute Force</th>
+          <th>Divide &amp; Conquer</th>
+          <th>Winner</th>
+        </tr>
+      </thead>
+      <tbody id="compBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const SCALE = 18;
+const OFFSET = 30;
+const GRID = 30;
+
+let airports = [
+  { name: "Chennai",   x: 2,  y: 3  },
+  { name: "Dubai",     x: 4,  y: 5  },
+  { name: "Singapore", x: 10, y: 15 },
+  { name: "London",    x: 20, y: 25 },
+  { name: "Paris",     x: 22, y: 24 },
+  { name: "Tokyo",     x: 25, y: 10 }
+];
+
+let bfResult = null, dcResult = null;
+let bfOpsCount = 0, dcOpsCount = 0;
+let compChart = null;
+
+const canvas = document.getElementById('grid');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const area = document.getElementById('canvasArea');
+  canvas.width = area.clientWidth;
+  canvas.height = area.clientHeight;
+  drawAll();
+}
+
+function toScreen(x, y) {
+  return {
+    sx: OFFSET + x * SCALE,
+    sy: canvas.height - OFFSET - y * SCALE
+  };
+}
+
+function drawAll(state) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawGrid();
+  if (state && state.divLine) {
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(state.divLine, 0);
+    ctx.lineTo(state.divLine, canvas.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (state && state.strip) {
+    ctx.fillStyle = 'rgba(34,197,94,0.07)';
+    ctx.fillRect(state.strip.x1, 0, state.strip.x2 - state.strip.x1, canvas.height);
+  }
+  if (state && state.edges) {
+    state.edges.forEach(e => {
+      const a = airports[e.i], b = airports[e.j];
+      const p1 = toScreen(a.x, a.y), p2 = toScreen(b.x, b.y);
+      ctx.strokeStyle = e.active ? 'rgba(99,102,241,0.7)' : 'rgba(99,102,241,0.15)';
+      ctx.lineWidth = e.active ? 2 : 1;
+      ctx.setLineDash(e.active ? [] : [3, 3]);
+      ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  }
+  if (bfResult) drawResult(bfResult, '#8b5cf6');
+  if (dcResult) drawResult(dcResult, '#10b981');
+  airports.forEach((a, i) => drawAirport(a, i));
+}
+
+function drawGrid() {
+  ctx.strokeStyle = 'rgba(30,58,138,0.25)';
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= GRID; i++) {
+    const sx = OFFSET + i * SCALE, sy = canvas.height - OFFSET - i * SCALE;
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, canvas.height); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(canvas.width, sy); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(148,163,184,0.4)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(OFFSET, 0); ctx.lineTo(OFFSET, canvas.height); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, canvas.height - OFFSET); ctx.lineTo(canvas.width, canvas.height - OFFSET); ctx.stroke();
+  ctx.fillStyle = 'rgba(100,116,139,0.7)'; ctx.font = '10px Arial'; ctx.textAlign = 'center';
+  for (let i = 0; i <= GRID; i += 5) {
+    const sx = OFFSET + i * SCALE;
+    const sy = canvas.height - OFFSET - i * SCALE;
+    ctx.fillText(i, sx, canvas.height - 8);
+    if (i > 0) { ctx.textAlign = 'right'; ctx.fillText(i, OFFSET - 4, sy + 4); ctx.textAlign = 'center'; }
+  }
+}
+
+function drawAirport(a, idx) {
+  const { sx, sy } = toScreen(a.x, a.y);
+  ctx.beginPath();
+  ctx.arc(sx, sy, 10, 0, Math.PI * 2);
+  ctx.fillStyle = '#1e3a5f'; ctx.fill();
+  ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.font = '14px Arial'; ctx.textAlign = 'center';
+  ctx.fillText('✈', sx, sy + 5);
+  ctx.font = 'bold 11px Arial'; ctx.fillStyle = '#93c5fd';
+  ctx.textAlign = 'left';
+  ctx.fillText(a.name, sx + 13, sy - 5);
+  ctx.font = '10px Arial'; ctx.fillStyle = '#64748b';
+  ctx.fillText(`(${a.x},${a.y})`, sx + 13, sy + 8);
+}
+
+function drawResult(res, color) {
+  if (!res) return;
+  const a = res.a, b = res.b;
+  const p1 = toScreen(a.x, a.y), p2 = toScreen(b.x, b.y);
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+  const mx = (p1.sx + p2.sx) / 2, my = (p1.sy + p2.sy) / 2;
+  ctx.font = 'bold 11px Arial'; ctx.fillStyle = color; ctx.textAlign = 'center';
+  ctx.fillText(`${res.dist.toFixed(2)}`, mx, my - 8);
+  [p1, p2].forEach(p => {
+    ctx.beginPath(); ctx.arc(p.sx, p.sy, 13, 0, Math.PI * 2);
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+  });
+}
+
+function dist(a, b) {
+  return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+}
+
+// Brute Force
+function bruteForce(pts) {
+  let minD = Infinity, best = null, ops = 0;
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      ops++;
+      const d = dist(pts[i], pts[j]);
+      if (d < minD) { minD = d; best = { a: pts[i], b: pts[j], dist: d }; }
+    }
+  }
+  return { result: best, ops };
+}
+
+// Divide & Conquer
+function stripClosest(strip, d) {
+  let minD = d, best = null, ops = 0;
+  strip.sort((a, b) => a.y - b.y);
+  for (let i = 0; i < strip.length; i++) {
+    for (let j = i + 1; j < strip.length && (strip[j].y - strip[i].y) < minD; j++) {
+      ops++;
+      const dd = dist(strip[i], strip[j]);
+      if (dd < minD) { minD = dd; best = { a: strip[i], b: strip[j], dist: dd }; }
+    }
+  }
+  return { best, minD, ops };
+}
+
+function closestUtil(pts, n) {
+  if (n <= 3) {
+    const r = bruteForce(pts);
+    return { result: r.result, ops: r.ops };
+  }
+  const mid = Math.floor(n / 2);
+  const midPt = pts[mid];
+  const left = pts.slice(0, mid);
+  const right = pts.slice(mid);
+  const L = closestUtil(left, left.length);
+  const R = closestUtil(right, right.length);
+  let best, ops = L.ops + R.ops;
+  if (!L.result) best = R.result;
+  else if (!R.result) best = L.result;
+  else best = L.result.dist < R.result.dist ? L.result : R.result;
+  const d = best ? best.dist : Infinity;
+  const strip = pts.filter(p => Math.abs(p.x - midPt.x) < d);
+  const sc = stripClosest(strip, d);
+  ops += sc.ops;
+  if (sc.best && sc.best.dist < (best ? best.dist : Infinity)) best = sc.best;
+  return { result: best, ops };
+}
+
+function divideConquer(pts) {
+  const sorted = [...pts].sort((a, b) => a.x - b.x);
+  return closestUtil(sorted, sorted.length);
+}
+
+async function runBrute() {
+  if (airports.length < 2) { showStep('Need at least 2 airports!'); return; }
+  dcResult = null; bfResult = null;
+  const n = airports.length;
+  const total = n * (n - 1) / 2;
+  let idx = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      idx++;
+      showStep(`Brute Force: Checking ${airports[i].name} ↔ ${airports[j].name} (${idx}/${total})`);
+      const edges = [];
+      for (let ii = 0; ii < n; ii++)
+        for (let jj = ii + 1; jj < n; jj++)
+          edges.push({ i: ii, j: jj, active: ii === i && jj === j });
+      drawAll({ edges });
+      airports.forEach((a, k) => drawAirport(a, k));
+      await sleep(220);
+    }
+  }
+  const { result, ops } = bruteForce(airports);
+  bfResult = result; bfOpsCount = ops;
+  drawAll();
+  document.getElementById('bfPair').textContent = result ? `${result.a.name} ↔ ${result.b.name}` : '—';
+  document.getElementById('bfDist').textContent = result ? `Distance: ${result.dist.toFixed(4)} units` : '';
+  document.getElementById('bfOps').textContent = ops;
+  showStep(`Brute Force Done! Closest: ${result.a.name} ↔ ${result.b.name} (${result.dist.toFixed(3)})`);
+}
+
+async function runDivide() {
+  if (airports.length < 2) { showStep('Need at least 2 airports!'); return; }
+  bfResult = null; dcResult = null;
+  const sorted = [...airports].sort((a, b) => a.x - b.x);
+  const mid = sorted[Math.floor(sorted.length / 2)];
+  const divX = OFFSET + mid.x * SCALE;
+  showStep('Divide & Conquer: Splitting at midpoint...');
+  drawAll({ divLine: divX }); airports.forEach((a, k) => drawAirport(a, k));
+  await sleep(700);
+  showStep('D&C: Solving left half...');
+  await sleep(600);
+  showStep('D&C: Solving right half...');
+  await sleep(600);
+  const r = divideConquer(airports);
+  const { result, ops } = r;
+  const d = result ? result.dist : Infinity;
+  const strip = sorted.filter(p => Math.abs(p.x - mid.x) < d);
+  const s1 = OFFSET + (mid.x - d) * SCALE, s2 = OFFSET + (mid.x + d) * SCALE;
+  showStep('D&C: Checking strip...');
+  drawAll({ divLine: divX, strip: { x1: s1, x2: s2 } });
+  airports.forEach((a, k) => drawAirport(a, k));
+  await sleep(700);
+  dcResult = result; dcOpsCount = ops;
+  drawAll();
+  document.getElementById('dcPair').textContent = result ? `${result.a.name} ↔ ${result.b.name}` : '—';
+  document.getElementById('dcDist').textContent = result ? `Distance: ${result.dist.toFixed(4)} units` : '';
+  document.getElementById('dcOps').textContent = ops;
+  showStep(`D&C Done! Closest: ${result.a.name} ↔ ${result.b.name} (${result.dist.toFixed(3)})`);
+}
+
+function openCompare() {
+  const bf = bruteForce(airports);
+  const dc = divideConquer(airports);
+  bfOpsCount = bf.ops; dcOpsCount = dc.ops;
+  bfResult = bf.result; dcResult = dc.result;
+  drawAll();
+  document.getElementById('bfPair').textContent = bf.result ? `${bf.result.a.name} ↔ ${bf.result.b.name}` : '—';
+  document.getElementById('bfDist').textContent = bf.result ? `Distance: ${bf.result.dist.toFixed(4)} units` : '';
+  document.getElementById('dcPair').textContent = dc.result ? `${dc.result.a.name} ↔ ${dc.result.b.name}` : '—';
+  document.getElementById('dcDist').textContent = dc.result ? `Distance: ${dc.result.dist.toFixed(4)} units` : '';
+  document.getElementById('bfOps').textContent = bf.ops;
+  document.getElementById('dcOps').textContent = dc.ops;
+
+  document.getElementById('modalBg').classList.add('show');
+
+  const sizes = [5, 10, 20, 50, 100, 200, 500];
+  const bfData = sizes.map(n => n * (n - 1) / 2);
+  const dcData = sizes.map(n => Math.round(n * Math.log2(n)));
+
+  if (compChart) { compChart.destroy(); }
+  compChart = new Chart(document.getElementById('compChart'), {
+    type: 'bar',
+    data: {
+      labels: sizes.map(s => 'n=' + s),
+      datasets: [
+        {
+          label: 'Brute Force O(n²)',
+          data: bfData,
+          backgroundColor: 'rgba(139,92,246,0.7)',
+          borderColor: '#8b5cf6',
+          borderWidth: 1.5,
+        },
+        {
+          label: 'Divide & Conquer O(n log n)',
+          data: dcData,
+          backgroundColor: 'rgba(16,185,129,0.7)',
+          borderColor: '#10b981',
+          borderWidth: 1.5,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#94a3b8', font: { size: 12 } } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toLocaleString()} comparisons` } }
+      },
+      scales: {
+        x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(51,65,85,0.5)' } },
+        y: {
+          ticks: { color: '#64748b', callback: v => v >= 1000 ? (v/1000).toFixed(0)+'K' : v },
+          grid: { color: 'rgba(51,65,85,0.5)' }
+        }
+      }
+    }
+  });
+
+  const n = airports.length;
+  const bfC = bf.ops;
+  const dcC = dc.ops;
+  const bfT = 'O(n²)'; const dcT = 'O(n log n)';
+  const bfWin = bfC <= dcC ? 'win' : 'lose';
+  const dcWin = dcC <= bfC ? 'win' : 'lose';
+  const best = n > 8 ? 'D&C' : (n <= 3 ? 'Brute Force' : 'D&C');
+  document.getElementById('compBody').innerHTML = `
+    <tr>
+      <td>Comparisons (n=${n})</td>
+      <td>${bfC} <span class="badge badge-${bfWin}">${bfWin === 'win' ? '✓ fewer' : '✗ more'}</span></td>
+      <td>${dcC} <span class="badge badge-${dcWin}">${dcWin === 'win' ? '✓ fewer' : '✗ more'}</span></td>
+      <td>${bfC <= dcC ? 'Brute Force' : 'Divide & Conquer'}</td>
+    </tr>
+    <tr>
+      <td>Time Complexity</td>
+      <td>${bfT}</td>
+      <td>${dcT}</td>
+      <td>Divide &amp; Conquer</td>
+    </tr>
+    <tr>
+      <td>Space Complexity</td>
+      <td>O(1)</td>
+      <td>O(n log n)</td>
+      <td>Brute Force</td>
+    </tr>
+    <tr>
+      <td>Best for this input</td>
+      <td colspan="2" style="text-align:center">
+        <span class="badge badge-win">${best} recommended for n=${n}</span>
+        ${n <= 5 ? '— Small dataset, BF is acceptable too.' : n <= 10 ? '— Medium dataset, D&C starts to win.' : '— Large dataset, always prefer D&C.'}
+      </td>
+      <td>${best}</td>
+    </tr>
+    <tr>
+      <td>Accuracy</td>
+      <td>${bf.result ? bf.result.dist.toFixed(4) : '—'}</td>
+      <td>${dc.result ? dc.result.dist.toFixed(4) : '—'}</td>
+      <td>${bf.result && dc.result && Math.abs(bf.result.dist - dc.result.dist) < 0.0001 ? '✅ Match' : '⚠️ Check'}</td>
+    </tr>`;
+}
+
+function closeCompare() {
+  document.getElementById('modalBg').classList.remove('show');
+}
+
+function addAirport() {
+  const name = document.getElementById('inName').value.trim();
+  const x = parseFloat(document.getElementById('inX').value);
+  const y = parseFloat(document.getElementById('inY').value);
+  if (!name) { showStep('Enter airport name!'); return; }
+  if (isNaN(x) || isNaN(y) || x < 0 || x > 30 || y < 0 || y > 30) {
+    showStep('Coordinates must be 0–30'); return;
+  }
+  airports.push({ name, x, y });
+  bfResult = null; dcResult = null;
+  updateList(); drawAll();
+  document.getElementById('inName').value = '';
+  document.getElementById('inX').value = '';
+  document.getElementById('inY').value = '';
+  showStep(`${name} added at (${x},${y})`);
+}
+
+function removeAirport(i) {
+  airports.splice(i, 1);
+  bfResult = null; dcResult = null;
+  updateList(); drawAll();
+}
+
+function updateList() {
+  document.getElementById('count').textContent = airports.length;
+  document.getElementById('airportList').innerHTML = airports.map((a, i) => `
+    <div class="airport-item">
+      <span class="plane">✈</span>
+      <span class="name">${a.name}</span>
+      <span class="coords">(${a.x},${a.y})</span>
+      <span class="remove" onclick="removeAirport(${i})">✕</span>
+    </div>`).join('');
+}
+
+function resetAll() {
+  bfResult = null; dcResult = null;
+  bfOpsCount = 0; dcOpsCount = 0;
+  document.getElementById('bfPair').textContent = '—';
+  document.getElementById('bfDist').textContent = '';
+  document.getElementById('dcPair').textContent = '—';
+  document.getElementById('dcDist').textContent = '';
+  document.getElementById('bfOps').textContent = '0';
+  document.getElementById('dcOps').textContent = '0';
+  drawAll();
+  showStep('Canvas reset.');
+}
+
+function showStep(msg) {
+  const el = document.getElementById('stepOverlay');
+  el.style.display = 'block';
+  el.textContent = msg;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.display = 'none', 3000);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+  const gx = Math.round((cx - OFFSET) / SCALE);
+  const gy = Math.round((canvas.height - OFFSET - cy) / SCALE);
+  if (gx < 0 || gx > 30 || gy < 0 || gy > 30) return;
+  const name = prompt('Airport name for (' + gx + ',' + gy + '):');
+  if (!name) return;
+  airports.push({ name, x: gx, y: gy });
+  bfResult = null; dcResult = null;
+  updateList(); drawAll();
+  showStep(`${name} added at (${gx},${gy})`);
+});
+
+window.addEventListener('resize', resizeCanvas);
+updateList();
+resizeCanvas();
+</script>
+</body>
+</html>
